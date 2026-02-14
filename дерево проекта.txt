@@ -1,0 +1,46 @@
+planet-prototype/
+├── dist/
+├── index.html
+├── node_modules/
+├── package-lock.json
+├── package.json
+├── public/
+├── src/
+│   ├── App.jsx
+│   ├── core/
+│   │   ├── errorBoundary/
+│   │   │   └── ModuleErrorBoundary.tsx
+│   │   ├── eventBus/
+│   │   │   └── EventBus.ts
+│   │   ├── ModuleRegistry.ts
+│   │   ├── SlotRenderer.tsx
+│   │   ├── types.ts
+│   │   └── withAssetErrorBoundary.tsx
+│   ├── index.css
+│   ├── main.jsx
+│   ├── modules/
+│   │   ├── README.md
+│   │   ├── sandPlanet/
+│   │   │   ├── assets/
+│   │   │   │   ├── sandstone_cracks_diff_1k.jpg
+│   │   │   │   ├── sandstone_cracks_disp_1k.png
+│   │   │   │   ├── sandstone_cracks_nor_gl_1k.exr
+│   │   │   │   └── sandstone_cracks_rough_1k.jpg
+│   │   │   ├── index.ts
+│   │   │   ├── SandPlanet.lazy.ts
+│   │   │   └── SandPlanet.tsx
+│   │   ├── starSkybox/
+│   │   │   ├── assets/
+│   │   │   │   └── billions_stars_skybox_hdri_panorama.glb
+│   │   │   ├── index.ts
+│   │   │   ├── StarSkybox.lazy.ts
+│   │   │   └── StarSkybox.tsx
+│   │   └── uiDebug/
+│   │       ├── index.ts
+│   │       ├── UiDebug.lazy.ts
+│   │       └── UiDebug.tsx
+│   ├── store/
+│   │   └── gameStore.ts
+│   └── vite-env.d.ts
+├── tsconfig.json
+├── vite.config.js
