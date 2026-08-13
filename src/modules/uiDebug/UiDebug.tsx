@@ -4,6 +4,7 @@ import { globalBus } from '../../core/eventBus/EventBus';
 
 export const UiDebug = () => {
   const oil = useGameStore((s) => s.resources.oil ?? 0);
+  const currentView = useGameStore((s) => s.currentView);
   const [lastPlanetId, setLastPlanetId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -11,6 +12,9 @@ export const UiDebug = () => {
       setLastPlanetId(data.planetId);
     });
   }, []);
+
+  // Отладочная панель нужна только в космическом прототипе.
+  if (currentView !== 'galaxy') return null;
 
   return (
     <div

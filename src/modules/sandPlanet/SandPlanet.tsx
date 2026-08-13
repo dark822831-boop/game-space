@@ -138,8 +138,11 @@ const _SandPlanet = ({
     ringSpin.rotation.y = planet ? planet.rotation.y : ringSpin.rotation.y + rotationSpeed;
   });
 
+  // Планета относится к космическому виду: в других видах (например, на ферме) не показываем.
+  const currentView = useGameStore((s) => s.currentView);
+
   return (
-    <group>
+    <group visible={currentView === 'galaxy'}>
       <mesh
         ref={planetRef}
         onClick={() => {
