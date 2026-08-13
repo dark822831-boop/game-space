@@ -291,8 +291,10 @@ export const SHOP_ORDER: ShopId[] = ['seeds', 'pens', 'animals'];
 
 /** Занятые декором места внутри фермы (амбар, колодец) — сюда нельзя ставить загон. */
 export const OBSTACLES: { x: number; z: number; r: number }[] = [
-  { x: -12.5, z: 13, r: 4.8 },
-  { x: 13, z: 13, r: 2.4 },
+  { x: -12.5, z: 12.5, r: 4.6 },
+  { x: -6.2, z: 13.6, r: 2.2 },
+  { x: -2.8, z: 10.5, r: 1.8 },
+  { x: 13, z: 13, r: 2.6 },
 ];
 
 export const START_COINS = 250;
