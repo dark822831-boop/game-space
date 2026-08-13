@@ -6,7 +6,8 @@
 import React, { useEffect } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { CROPS, type ShopId } from '../../shared/farmConfig';
+import { CROPS, SHOPS, type ShopId } from '../../shared/farmConfig';
+import { farmCamera, focusCamera } from '../../shared/farmCameraState';
 import { farmBus } from '../../shared/farmBus';
 import { isBedReady, useFarmStore } from '../../shared/farmStore';
 import type { FarmTarget } from '../lib';
@@ -52,7 +53,10 @@ export function Picker({ rootRef }: { rootRef: React.RefObject<THREE.Group> }) {
         if (!target) continue;
 
         if (target.type === 'shop') {
-          store.setOpenShop(target.id as ShopId);
+          const shop = SHOPS[target.id as ShopId];
+          // подводим камеру к лавке, чтобы товар был виден за панелью
+          focusCamera(shop.position[0], shop.position[1] - 9, Math.min(farmCamera.dist, farmCamera.fitDist * 0.75));
+          store.setOpenShop(shop.id);
           return;
         }
 

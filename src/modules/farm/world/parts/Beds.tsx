@@ -221,19 +221,35 @@ export function Marker({ emoji, y }: { emoji: string; y: number }) {
   );
 }
 
+const BAR_W = 2.4;
+
 function Bed({ bed }: { bed: BedState }) {
   const plankMat = usePlankMaterial();
   const soilMat = useSoilMaterial();
   const plantsRef = useRef<THREE.Group>(null);
+  const fillRef = useRef<THREE.Mesh>(null);
   const [stage, setStage] = useState(() => Math.floor(bedProgress(bed) * 4));
 
-  useFrame(() => {
+  useFrame(({ clock }) => {
     if (!bed.crop) return;
     const growth = bedProgress(bed);
+
     if (plantsRef.current) {
       const s = 0.5 + growth * 0.5;
-      plantsRef.current.children.forEach((child) => child.scale.setScalar(s));
+      // рост + лёгкое покачивание на ветру
+      plantsRef.current.children.forEach((child, i) => {
+        child.scale.setScalar(s);
+        child.rotation.z = Math.sin(clock.elapsedTime * 1.3 + i * 0.7 + bed.x) * 0.045;
+        child.rotation.x = Math.cos(clock.elapsedTime * 1.1 + i * 0.5) * 0.03;
+      });
     }
+
+    if (fillRef.current) {
+      const w = Math.max(0.02, growth);
+      fillRef.current.scale.x = w;
+      fillRef.current.position.x = -((1 - w) * BAR_W) / 2;
+    }
+
     const next = Math.floor(growth * 4);
     if (next !== stage) setStage(next);
   });
@@ -302,6 +318,18 @@ function Bed({ bed }: { bed: BedState }) {
       </group>
 
       {ready && def && <Marker emoji={def.emoji} y={2.2} />}
+
+      {/* Полоска роста, пока овощ не созрел */}
+      {def && !ready && (
+        <group position={[0, 1.75, 0]}>
+          <mesh material={mat('#2c3327', { roughness: 0.9 })}>
+            <boxGeometry args={[BAR_W + 0.16, 0.07, 0.42]} />
+          </mesh>
+          <mesh ref={fillRef} position={[0, 0.045, 0]} material={mat('#7ed957', { roughness: 0.6, emissive: '#3c7a2c', emissiveIntensity: 0.35 })}>
+            <boxGeometry args={[BAR_W, 0.06, 0.3]} />
+          </mesh>
+        </group>
+      )}
 
       <mesh position={[0, 0.9, 0]} material={hitboxMaterial}>
         <boxGeometry args={[BED_SIZE.w + 0.6, 2, BED_SIZE.d + 0.6]} />

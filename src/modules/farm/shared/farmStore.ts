@@ -95,6 +95,8 @@ export interface FarmState {
 
   buyAnimal: (kind: AnimalKind) => void;
   collectProduct: (animalId: string) => void;
+  /** Собрать сразу весь готовый урожай и все готовые продукты. */
+  collectAllReady: () => void;
   sellProduct: (kind: AnimalKind, qty?: number) => void;
 
   resetFarm: () => void;
@@ -464,6 +466,47 @@ export const useFarmStore = create<FarmState>((set, get) => {
         animals: animals.map((a) => (a.id === animalId ? { ...a, lastCollectAt: Date.now() } : a)),
       });
       notify(`Собрано: ${def.productEmoji} ${def.productName}`, 'ok');
+    },
+
+    collectAllReady: () => {
+      const { beds, animals, harvest, products, notify } = get();
+      const now = Date.now();
+      const nextHarvest = { ...harvest };
+      const nextProducts = { ...products };
+      let crops = 0;
+      let goods = 0;
+
+      const nextBeds = beds.map((bed) => {
+        if (!bed.crop || !isBedReady(bed, now)) return bed;
+        const def = CROPS[bed.crop];
+        nextHarvest[bed.crop] += def.yield;
+        crops += def.yield;
+        return { ...bed, crop: null, plantedAt: 0 };
+      });
+
+      const nextAnimals = animals.map((animal) => {
+        if (!isProductReady(animal, now)) return animal;
+        nextProducts[animal.kind] += 1;
+        goods += 1;
+        return { ...animal, lastCollectAt: now };
+      });
+
+      if (crops === 0 && goods === 0) {
+        notify('Пока нечего собирать');
+        return;
+      }
+
+      commit({
+        harvest: nextHarvest,
+        products: nextProducts,
+        beds: nextBeds,
+        animals: nextAnimals,
+      });
+
+      const parts: string[] = [];
+      if (crops > 0) parts.push(`урожай × ${crops}`);
+      if (goods > 0) parts.push(`продукты × ${goods}`);
+      notify(`Собрано: ${parts.join(', ')}`, 'ok');
     },
 
     sellProduct: (kind, qty = 1) => {

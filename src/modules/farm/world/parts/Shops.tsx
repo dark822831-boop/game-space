@@ -40,10 +40,10 @@ function Gable({ x, color }: { x: number; color: string }) {
   return (
     <mesh
       geometry={geometry}
-      position={[x, H, 0]}
+      position={[x, 0, 0]}
       rotation={[0, Math.PI / 2, 0]}
       castShadow
-      material={mat(color, { roughness: 0.95 })}
+      material={mat(color, { roughness: 0.95, side: THREE.DoubleSide })}
     />
   );
 }
@@ -93,7 +93,7 @@ function ShopSign({ def }: { def: ShopDef }) {
   // Дом развёрнут к ферме, поэтому вывеску доворачиваем обратно
   // и наклоняем к камере — с вида сверху текст читается без зеркала.
   return (
-    <group position={[0, H + 1.05, D / 2 + 1.0]} rotation={[0, Math.PI, 0]}>
+    <group position={[0, H + 1.05, D / 2 + 1.0]} rotation={[0, -def.rotation, 0]}>
       <group rotation={[-0.95, 0, 0]}>
         <mesh castShadow material={frame}>
           <boxGeometry args={[5.6, 1.7, 0.16]} />

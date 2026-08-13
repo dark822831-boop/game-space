@@ -220,11 +220,14 @@ export interface BedSlot {
   z: number;
 }
 
-/** Фиксированные 12 грядок в северной половине фермы (4 × 3). */
+/**
+ * Огород: два блока по 6 грядок к западу и востоку от центральной аллеи.
+ * Занимает северную половину фермы, южная половина — двор и пастбище.
+ */
 export const BED_SLOTS: BedSlot[] = (() => {
   const slots: BedSlot[] = [];
-  const xs = [-12.4, -5, 5, 12.4];
-  const zs = [-13, -8, -3];
+  const xs = [-12.2, -5.2, 5.2, 12.2];
+  const zs = [-14, -9.5, -5];
   zs.forEach((z, r) => {
     xs.forEach((x, c) => {
       slots.push({ id: `bed_${r}_${c}`, x, z });
@@ -247,9 +250,17 @@ export interface ShopDef {
   signColor: string;
 }
 
+/** Рыночная площадь за воротами фермы: центр, размеры и подъезд. */
+export const MARKET = {
+  centerZ: 30.5,
+  halfX: 13.5,
+  halfZ: 7.5,
+};
+
 /**
- * Все три магазина стоят за забором, южнее фермы —
- * «торговая улица» прямо перед входом на ферму.
+ * Три магазина стоят подковой вокруг рыночной площади сразу за воротами:
+ * лавка семян — слева, магазин живности — справа, магазин загонов — в глубине.
+ * Все фасады смотрят на площадь, к которой ведёт дорога от ворот фермы.
  */
 export const SHOPS: Record<ShopId, ShopDef> = {
   seeds: {
@@ -257,47 +268,48 @@ export const SHOPS: Record<ShopId, ShopDef> = {
     title: 'Лавка семян',
     subtitle: '5 видов овощей',
     emoji: '🌱',
-    position: [0, 28],
-    rotation: Math.PI,
-    wallColor: '#e8d9b5',
+    position: [-14, 29],
+    rotation: Math.PI / 2,
+    wallColor: '#eadcb8',
     roofColor: '#3f8f4a',
     signColor: '#2f7a3b',
-  },
-  pens: {
-    id: 'pens',
-    title: 'Загоны',
-    subtitle: 'Круглый загон для животных',
-    emoji: '⭕',
-    position: [-16, 26],
-    rotation: Math.PI - 0.35,
-    wallColor: '#dcc79c',
-    roofColor: '#b4623a',
-    signColor: '#9c5330',
   },
   animals: {
     id: 'animals',
     title: 'Живность',
     subtitle: 'Куры, козы, овцы, свиньи, коровы',
     emoji: '🐄',
-    position: [16, 26],
-    rotation: Math.PI + 0.35,
-    wallColor: '#e4d3c2',
+    position: [14, 29],
+    rotation: -Math.PI / 2,
+    wallColor: '#e6d5c2',
     roofColor: '#3f6f9f',
     signColor: '#2f5c86',
   },
+  pens: {
+    id: 'pens',
+    title: 'Загоны',
+    subtitle: 'Круглый загон для животных',
+    emoji: '⭕',
+    position: [0, 40],
+    rotation: Math.PI,
+    wallColor: '#ddc79c',
+    roofColor: '#b4623a',
+    signColor: '#9c5330',
+  },
 };
 
-export const SHOP_ORDER: ShopId[] = ['seeds', 'pens', 'animals'];
+export const SHOP_ORDER: ShopId[] = ['seeds', 'animals', 'pens'];
 
-/** Занятые декором места внутри фермы (амбар, колодец) — сюда нельзя ставить загон. */
+/** Постройки двора: сюда нельзя ставить загон. */
 export const OBSTACLES: { x: number; z: number; r: number }[] = [
-  { x: -12.5, z: 12.5, r: 4.6 },
-  { x: -6.2, z: 13.6, r: 2.2 },
-  { x: -2.8, z: 10.5, r: 1.8 },
-  { x: 13, z: 13, r: 2.6 },
+  { x: -12, z: 8.5, r: 5.0 },   // амбар
+  { x: -5.6, z: 12.4, r: 2.4 }, // силос
+  { x: -12, z: 14.6, r: 2.8 },  // стога
+  { x: 13, z: 13.5, r: 2.6 },   // колодец
+  { x: 0, z: 15.5, r: 4.2 },    // площадка у ворот
 ];
 
 export const START_COINS = 250;
 
 /** Границы, за которые нельзя увести камеру. */
-export const CAMERA_BOUNDS = { x: 42, minZ: -40, maxZ: 44 };
+export const CAMERA_BOUNDS = { x: 48, minZ: -42, maxZ: 52 };

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useGameStore } from '../../../../store/gameStore';
 import { ANIMALS, ANIMAL_ORDER, CROPS, CROP_ORDER, FARM_VIEW, PEN } from '../../shared/farmConfig';
 import { farmCamera, focusCamera, resetCamera, rotateCamera, zoomCamera } from '../../shared/farmCameraState';
-import { useFarmStore } from '../../shared/farmStore';
+import { isBedReady, isProductReady, useFarmStore } from '../../shared/farmStore';
 import { Button, RoundButton, Row, Sheet, UI_Z, colors, stopTouch } from '../uiKit';
 
 const HINT_KEY = 'farm_hint_seen_v1';
@@ -48,7 +48,7 @@ function Toast() {
     <div
       style={{
         position: 'fixed',
-        top: 'calc(74px + env(safe-area-inset-top))',
+        top: 'calc(124px + env(safe-area-inset-top))',
         left: '50%',
         transform: 'translateX(-50%)',
         zIndex: UI_Z.toast,
@@ -103,7 +103,7 @@ function Hint({ onClose }: { onClose: () => void }) {
           <div style={{ marginBottom: 8 }}>🤏 <b style={{ color: colors.text }}>Щипок двумя пальцами</b> — приблизить/отдалить.</div>
           <div style={{ marginBottom: 8 }}>🔄 <b style={{ color: colors.text }}>Поворот двумя пальцами</b> — вращать вид, движение вверх/вниз — наклон.</div>
           <div style={{ marginBottom: 8 }}>👉 <b style={{ color: colors.text }}>Короткий тап</b> — открыть магазин, посадить семена, собрать урожай или продукт.</div>
-          <div>🏪 Три магазина стоят за забором перед входом: семена, загоны и животные.</div>
+          <div>🏪 Рыночная площадь сразу за воротами: слева лавка семян, справа живность, в глубине — загоны.</div>
         </div>
         <Button onClick={onClose} style={{ width: '100%', marginTop: 18 }}>
           Начать игру
@@ -116,6 +116,8 @@ function Hint({ onClose }: { onClose: () => void }) {
 function InventorySheet() {
   const open = useFarmStore((s) => s.inventoryOpen);
   const setOpen = useFarmStore((s) => s.setInventoryOpen);
+  const resetFarm = useFarmStore((s) => s.resetFarm);
+  const [confirmReset, setConfirmReset] = useState(false);
   const seeds = useFarmStore((s) => s.seeds);
   const harvest = useFarmStore((s) => s.harvest);
   const products = useFarmStore((s) => s.products);
@@ -162,7 +164,124 @@ function InventorySheet() {
           right={<b style={{ fontSize: 16 }}>{products[kind]}</b>}
         />
       ))}
+
+      <div style={{ fontSize: 12, color: colors.textDim, margin: '14px 0 8px' }}>Игра</div>
+      {confirmReset ? (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div style={{ flex: 1, fontSize: 13, color: colors.gold }}>
+            Начать заново? Постройки, посадки и монеты обнулятся.
+          </div>
+          <Button
+            tone="danger"
+            onClick={() => {
+              resetFarm();
+              setConfirmReset(false);
+              setOpen(false);
+            }}
+          >
+            Сбросить
+          </Button>
+          <Button tone="ghost" onClick={() => setConfirmReset(false)}>
+            Отмена
+          </Button>
+        </div>
+      ) : (
+        <Button tone="ghost" onClick={() => setConfirmReset(true)} style={{ width: '100%' }}>
+          Начать ферму заново
+        </Button>
+      )}
     </Sheet>
+  );
+}
+
+/**
+ * Счётчик готового урожая и продуктов.
+ * Тап по счётчику подводит камеру к ближайшему готовому объекту,
+ * кнопка рядом собирает всё сразу.
+ */
+function ReadyBar() {
+  const beds = useFarmStore((s) => s.beds);
+  const animals = useFarmStore((s) => s.animals);
+  const pens = useFarmStore((s) => s.pens);
+  const collectAll = useFarmStore((s) => s.collectAllReady);
+  const [, tick] = useState(0);
+
+  // раз в секунду пересчитываем готовность
+  useEffect(() => {
+    const timer = setInterval(() => tick((v) => v + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const now = Date.now();
+  const readyBeds = beds.filter((bed) => isBedReady(bed, now));
+  const readyAnimals = animals.filter((animal) => isProductReady(animal, now));
+  const total = readyBeds.length + readyAnimals.length;
+
+  if (total === 0) return null;
+
+  const focusNearest = () => {
+    const points: [number, number][] = [
+      ...readyBeds.map((bed) => [bed.x, bed.z] as [number, number]),
+      ...readyAnimals.flatMap((animal) => {
+        const pen = pens.find((p) => p.id === animal.penId);
+        return pen ? ([[pen.x, pen.z]] as [number, number][]) : [];
+      }),
+    ];
+    if (points.length === 0) return;
+    let best = points[0];
+    let bestDist = Infinity;
+    points.forEach((point) => {
+      const d = Math.hypot(point[0] - farmCamera.curX, point[1] - farmCamera.curZ);
+      if (d < bestDist) {
+        bestDist = d;
+        best = point;
+      }
+    });
+    focusCamera(best[0], best[1], Math.min(farmCamera.dist, farmCamera.fitDist * 0.72));
+  };
+
+  return (
+    <div
+      {...stopTouch}
+      style={{
+        position: 'fixed',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        top: 'calc(68px + env(safe-area-inset-top))',
+        zIndex: UI_Z.hud,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+      }}
+    >
+      <button
+        type="button"
+        onClick={focusNearest}
+        {...stopTouch}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          minHeight: 40,
+          padding: '8px 12px',
+          borderRadius: 999,
+          border: '1px solid rgba(126, 217, 87, 0.55)',
+          background: 'rgba(30, 62, 26, 0.94)',
+          color: colors.text,
+          fontSize: 14,
+          fontWeight: 700,
+          fontFamily: 'system-ui, sans-serif',
+          cursor: 'pointer',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        <span style={{ fontSize: 16 }}>🧺</span>
+        Готово {total}
+      </button>
+      <Button onClick={collectAll} style={{ minHeight: 40, padding: '8px 14px', fontSize: 14, whiteSpace: 'nowrap' }}>
+        Собрать
+      </Button>
+    </div>
   );
 }
 
@@ -324,6 +443,7 @@ export function FarmHud() {
         </RoundButton>
       </div>
 
+      <ReadyBar />
       <PlacementBar />
       <InventorySheet />
       <Toast />

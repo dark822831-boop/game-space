@@ -1,9 +1,9 @@
-/** Небо, солнце с тенями, трава, дороги и дальний план. */
+/** Небо, солнце с тенями, трава, дороги, рыночная площадь и дальний план. */
 
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { FARM } from '../../shared/farmConfig';
+import { FARM, MARKET } from '../../shared/farmConfig';
 import {
   cloudTexture,
   dirtTexture,
@@ -97,14 +97,14 @@ function Clouds() {
 function Horizon() {
   const hills = useMemo(() => {
     const random = makeRandom(808);
-    return Array.from({ length: 14 }, () => {
+    return Array.from({ length: 16 }, () => {
       const angle = random() * Math.PI * 2;
-      const dist = 140 + random() * 70;
+      const dist = 145 + random() * 70;
       return {
         x: Math.cos(angle) * dist,
         z: Math.sin(angle) * dist,
         rx: 40 + random() * 60,
-        ry: 8 + random() * 16,
+        ry: 8 + random() * 18,
         tone: random() > 0.5 ? '#5c934a' : '#4d8342',
       };
     });
@@ -126,8 +126,8 @@ function Horizon() {
   );
 }
 
-/** Дорога заданной формы со слегка неровными краями. */
-function DirtPath({
+/** Грунтовая площадка/дорога произвольной формы со слегка неровными краями. */
+function DirtArea({
   width,
   length,
   position,
@@ -142,15 +142,16 @@ function DirtPath({
     const shape = new THREE.Shape();
     const hw = width / 2;
     const hl = length / 2;
-    const wobble = Math.min(0.9, width * 0.09);
+    const wobble = Math.min(1.1, Math.min(width, length) * 0.08);
 
     shape.moveTo(-hw, -hl);
     shape.bezierCurveTo(-hw - wobble, -hl / 3, -hw + wobble, hl / 3, -hw, hl);
-    shape.lineTo(hw, hl);
+    shape.bezierCurveTo(-hw / 3, hl + wobble, hw / 3, hl - wobble, hw, hl);
     shape.bezierCurveTo(hw + wobble, hl / 3, hw - wobble, -hl / 3, hw, -hl);
+    shape.bezierCurveTo(hw / 3, -hl - wobble, -hw / 3, -hl + wobble, -hw, -hl);
     shape.closePath();
 
-    return new THREE.ShapeGeometry(shape, 12);
+    return new THREE.ShapeGeometry(shape, 14);
   }, [width, length]);
 
   const material = useMemo(() => {
@@ -168,6 +169,65 @@ function DirtPath({
       rotation={[-Math.PI / 2, 0, rotation]}
       receiveShadow
     />
+  );
+}
+
+/** Пучки травы: объём земле там, где камера подходит близко. */
+function GrassTufts() {
+  const ref = useRef<THREE.InstancedMesh>(null);
+
+  const spots = useMemo(() => {
+    const random = makeRandom(4242);
+    const list: { x: number; z: number; s: number; r: number }[] = [];
+    const half = FARM.half;
+
+    // внутри фермы — реже, чтобы не мешать грядкам и загонам
+    for (let i = 0; i < 130; i += 1) {
+      const x = (random() - 0.5) * (half * 2 - 3);
+      const z = (random() - 0.5) * (half * 2 - 3);
+      if (Math.abs(x) < 2.4 && z > -16) continue;
+      if (z < -1 && Math.abs(z) < 17) continue;
+      list.push({ x, z, s: 0.5 + random() * 0.5, r: random() * Math.PI });
+    }
+
+    // снаружи — гуще
+    for (let i = 0; i < 320; i += 1) {
+      const a = random() * Math.PI * 2;
+      const r = half + 3 + random() * 55;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r + 6;
+      const onMarket = Math.abs(x) < MARKET.halfX + 3 && Math.abs(z - MARKET.centerZ) < MARKET.halfZ + 3;
+      const onRoad = Math.abs(x) < 5 && z > half && z < MARKET.centerZ;
+      if (onMarket || onRoad) continue;
+      list.push({ x, z, s: 0.6 + random() * 0.7, r: random() * Math.PI });
+    }
+
+    return list;
+  }, []);
+
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const dummy = new THREE.Object3D();
+    spots.forEach((spot, i) => {
+      dummy.position.set(spot.x, 0.16 * spot.s, spot.z);
+      dummy.rotation.set(0, spot.r, 0);
+      dummy.scale.set(spot.s, spot.s * (0.8 + (i % 5) * 0.1), spot.s);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  }, [spots]);
+
+  return (
+    <instancedMesh
+      ref={ref}
+      args={[undefined as unknown as THREE.BufferGeometry, mat('#5f9c42', { roughness: 1 }), spots.length]}
+      castShadow
+      frustumCulled={false}
+    >
+      <coneGeometry args={[0.3, 0.5, 4]} />
+    </instancedMesh>
   );
 }
 
@@ -199,10 +259,10 @@ export function FarmEnvironment() {
 
   const shadowSize = useMemo(() => shadowMapSize(), []);
 
-  const meadow = useMemo(() => {
-    const texture = grassTexture();
-    return mat('#ffffff', { key: 'meadow', map: texture, flat: false, roughness: 1 });
-  }, []);
+  const meadow = useMemo(
+    () => mat('#ffffff', { key: 'meadow', map: grassTexture(), flat: false, roughness: 1 }),
+    []
+  );
 
   const lawn = useMemo(
     () => mat('#ffffff', { key: 'lawn', map: lawnTexture(), flat: false, roughness: 1 }),
@@ -226,15 +286,14 @@ export function FarmEnvironment() {
         shadow-mapSize-width={shadowSize}
         shadow-mapSize-height={shadowSize}
         shadow-camera-near={1}
-        shadow-camera-far={190}
-        shadow-camera-left={-48}
-        shadow-camera-right={48}
-        shadow-camera-top={58}
-        shadow-camera-bottom={-42}
+        shadow-camera-far={200}
+        shadow-camera-left={-52}
+        shadow-camera-right={52}
+        shadow-camera-top={64}
+        shadow-camera-bottom={-46}
         shadow-bias={-0.0006}
         shadow-normalBias={0.035}
       />
-      {/* Подсветка теневой стороны, чтобы низ моделей не проваливался в черноту */}
       <directionalLight position={[-40, 24, -30]} intensity={0.35} color="#bcd9ff" />
 
       {/* Луг */}
@@ -247,12 +306,21 @@ export function FarmEnvironment() {
         <planeGeometry args={[half * 2, half * 2]} />
       </mesh>
 
-      {/* Дорога от ворот к торговой улице и сама улица */}
-      <DirtPath width={7} length={13} position={[0, 0.03, half + 4.5]} />
-      <DirtPath width={5.5} length={48} position={[0, 0.028, half + 7]} rotation={Math.PI / 2} />
+      {/* Хозяйственный двор у ворот и дорожка к огороду */}
+      <DirtArea width={16} length={9} position={[0, 0.03, 14]} />
+      <DirtArea width={3.6} length={26} position={[0, 0.028, -2]} />
+      {/* подъезд к амбару */}
+      <DirtArea width={7} length={9} position={[-11, 0.026, 11]} rotation={0.35} />
 
-      {/* Дорожка внутри фермы */}
-      <DirtPath width={3.4} length={30} position={[0, 0.035, 2]} />
+      {/* Дорога от ворот к рынку и сама площадь */}
+      <DirtArea width={7} length={12} position={[0, 0.03, half + 4]} />
+      <DirtArea
+        width={MARKET.halfX * 2}
+        length={MARKET.halfZ * 2}
+        position={[0, 0.026, MARKET.centerZ]}
+      />
+
+      <GrassTufts />
     </group>
   );
 }
